@@ -282,7 +282,7 @@ public class ForgeScript {
             if (sa.getChapter() == sa.getHostCard().getCounters(CounterEnumType.LORE)) {
                 return false;
             }
-        } else if (property.equals("EffectSource")) {
+        } else if (property.equals("EffectSourceAbility")) {
             if (!source.isImmutable()) {
                 return false;
             }
