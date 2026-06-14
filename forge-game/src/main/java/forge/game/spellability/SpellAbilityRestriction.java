@@ -32,9 +32,8 @@ import forge.game.card.*;
 import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
+import forge.game.staticability.StaticAbilityAdditionalActivations;
 import forge.game.staticability.StaticAbilityCastWithFlash;
-import forge.game.staticability.StaticAbilityExhaust;
-import forge.game.staticability.StaticAbilityNumLoyaltyAct;
 import forge.game.zone.CostPaymentStack;
 import forge.game.zone.Zone;
 import forge.game.zone.ZoneType;
@@ -470,15 +469,16 @@ public class SpellAbilityRestriction extends SpellAbilityVariables {
         }
 
         if (sa.isPwAbility()) {
-            int numActivates = c.getPlaneswalkerAbilityActivated();
-            int limit = StaticAbilityNumLoyaltyAct.limitIncrease(c) ? 2 : 1;
-
-            if (numActivates >= limit) {
-                // increased limit only counts if it's been used already
-                limit += StaticAbilityNumLoyaltyAct.additionalActivations(c, sa) - (limit == 1 || c.planeswalkerActivationLimitUsed() ? 0 : 1);
-                if (numActivates >= limit) {
-                    return false;
-                }
+            if (c.getPlaneswalkerAbilityActivated() >= StaticAbilityAdditionalActivations.getLimit(c, sa, activator)) {
+                return false;
+            }
+        } else if (sa.isBoast()) {
+            if (sa.getActivationsThisTurn() >= StaticAbilityAdditionalActivations.getLimit(c, sa, activator)) {
+                return false;
+            }
+        } else if (sa.isExhaust() || sa.isPowerUp()) {
+            if (sa.getActivationsThisGame() >= StaticAbilityAdditionalActivations.getLimit(c, sa, activator)) {
+                return false;
             }
         }
 
@@ -506,21 +506,6 @@ public class SpellAbilityRestriction extends SpellAbilityVariables {
             game.getTracker().unfreeze();
 
             if (!found) {
-                return false;
-            }
-        }
-
-        if (sa.isBoast()) {
-            int limit = activator.hasKeyword("Creatures you control can boast twice during each of your turns rather than once.") ? 2 : 1;
-            if (limit <= sa.getActivationsThisTurn()) {
-                return false;
-            }
-        } else if (sa.isExhaust()) {
-            if (sa.getActivationsThisGame() > 0 && !StaticAbilityExhaust.anyWithExhaust(activator)) {
-                return false;
-            }
-        } else if (sa.isPowerUp()) {
-            if (sa.getActivationsThisGame() > 0) {
                 return false;
             }
         }

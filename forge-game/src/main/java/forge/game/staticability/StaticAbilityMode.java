@@ -86,9 +86,6 @@ public enum StaticAbilityMode {
     // StaticAbilityAdapt
     CanAdapt,
 
-    // StaticAbilityExhaust
-    CanExhaust,
-
     // StaticAbilityCantBeCopied
     CantBeCopied,
 
@@ -167,8 +164,8 @@ public enum StaticAbilityMode {
     // StaticAbilityPlotZone
     PlotZone,
 
-    // StaticAbilityNumLoyaltyAct
-    NumLoyaltyAct,
+    // StaticAbilityAdditionalActivations
+    Activations,
 
     // StaticAbilityDevotion
     Devotion,

@@ -70,6 +70,7 @@ import org.tinylog.Logger;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import static java.lang.Math.max;
 
@@ -353,9 +354,6 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     private final CardView view;
 
     private String overlayText = null;
-
-    private int planeswalkerAbilityActivated;
-    private boolean planeswalkerActivationLimitUsed;
 
     private final ActivationTable numberTurnActivations = new ActivationTable();
     private final ActivationTable numberGameActivations = new ActivationTable();
@@ -7729,10 +7727,6 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     public void addAbilityActivated(SpellAbility ability) {
         numberTurnActivations.add(ability);
         numberGameActivations.add(ability);
-
-        if (ability.isPwAbility()) {
-            addPlaneswalkerAbilityActivated();
-        }
     }
 
     public ActivationTable getAbilityActivatedThisTurn() {
@@ -7857,23 +7851,10 @@ public class Card extends GameEntity implements Comparable<Card>, IHasSVars, ITr
     }
 
     public int getPlaneswalkerAbilityActivated() {
-        return planeswalkerAbilityActivated;
-    }
-
-    public void addPlaneswalkerAbilityActivated() {
-        // track if increased limit was used for activation because if there are also additional ones they can count on top
-        if (++planeswalkerAbilityActivated == 2 && StaticAbilityNumLoyaltyAct.limitIncrease(this)) {
-            planeswalkerActivationLimitUsed = true;
-        }
-    }
-
-    public boolean planeswalkerActivationLimitUsed() {
-        return planeswalkerActivationLimitUsed;
+        return numberTurnActivations.cellSet().stream().filter(c -> c.getRowKey().isPwAbility()).collect(Collectors.summingInt(c -> c.getValue().size()));
     }
 
     public void resetActivationsPerTurn() {
-        planeswalkerAbilityActivated = 0;
-        planeswalkerActivationLimitUsed = false;
         numberTurnActivations.clear();
     }
 
