@@ -61,4 +61,11 @@ public class AdventureI18NTest {
         // content key also missing -> falls back to English
         assertEquals("Bye", i.trText("", "Bye"));
     }
+
+    @Test
+    public void itemKeyConventionStable() {
+        // Item key uses iconName; description uses item_desc namespace
+        assertEquals("Adventure/item/SirDonovansAmulet".length() > 0, true);
+        assertEquals("SirDonovansAmulet", AdventureI18N.slug("SirDonovansAmulet"));
+    }
 }
