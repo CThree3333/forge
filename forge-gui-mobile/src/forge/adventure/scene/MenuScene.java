@@ -122,8 +122,7 @@ public class MenuScene extends UIScene {
 //        if (actor instanceof CharacterSprite)
 //            sprite = ((CharacterSprite) actor).getAvatar();
         String text; //Check for localized string (locname), otherwise print text.
-        if (dialog.loctext != null && !dialog.loctext.isEmpty()) text = L.getMessage(dialog.loctext);
-        else text = dialog.text;
+        text = forge.adventure.util.AdventureI18N.instance().trText(dialog.loctext, dialog.text);
 
         TypingLabel A = Controls.newTypingLabel(text);
         A.setWrap(true);
@@ -151,8 +150,7 @@ public class MenuScene extends UIScene {
             for (DialogData option : dialog.options) {
                 if (isConditionOk(option.condition)) {
                     String name; //Get localized label if present.
-                    if (option.locname != null && !option.locname.isEmpty()) name = L.getMessage(option.locname);
-                    else name = option.name;
+                    name = forge.adventure.util.AdventureI18N.instance().trText(option.locname, option.name);
                     TextraButton B = Controls.newTextButton(name, () -> {
                         loadDialog(option);
 
