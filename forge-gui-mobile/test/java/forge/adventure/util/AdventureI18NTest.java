@@ -22,4 +22,43 @@ public class AdventureI18NTest {
         assertEquals(false,
             AdventureI18N.contentKey("hello").equals(AdventureI18N.contentKey("world")));
     }
+
+    @Test
+    public void trHitReturnsTranslation() throws Exception {
+        AdventureI18N i = new AdventureI18N();
+        i.loadFrom(new java.io.StringReader("Adventure/item/ChallengeCoin=挑战币\n"));
+        assertEquals("挑战币", i.tr("item", "ChallengeCoin", "Challenge Coin"));
+    }
+
+    @Test
+    public void trMissReturnsEnglishFallback() throws Exception {
+        AdventureI18N i = new AdventureI18N();
+        i.loadFrom(new java.io.StringReader(""));
+        assertEquals("Challenge Coin", i.tr("item", "ChallengeCoin", "Challenge Coin"));
+    }
+
+    @Test
+    public void trEmptyValueReturnsFallback() throws Exception {
+        AdventureI18N i = new AdventureI18N();
+        i.loadFrom(new java.io.StringReader("Adventure/item/X=\n"));
+        assertEquals("Eng", i.tr("item", "X", "Eng"));
+    }
+
+    @Test
+    public void trTextUsesLoctextWhenPresent() throws Exception {
+        AdventureI18N i = new AdventureI18N();
+        i.loadFrom(new java.io.StringReader("Adventure/quest/intro=你好\n"));
+        assertEquals("你好", i.trText("Adventure/quest/intro", "Hello"));
+    }
+
+    @Test
+    public void trTextFallsBackToContentKeyThenEnglish() throws Exception {
+        AdventureI18N i = new AdventureI18N();
+        String key = "Adventure/dialog/" + AdventureI18N.contentKey("Hello");
+        i.loadFrom(new java.io.StringReader(key + "=你好\n"));
+        // loctext is empty -> falls back to content key
+        assertEquals("你好", i.trText("", "Hello"));
+        // content key also missing -> falls back to English
+        assertEquals("Bye", i.trText("", "Bye"));
+    }
 }

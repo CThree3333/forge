@@ -20,4 +20,31 @@ public class AdventureI18N {
         if (text == null) text = "";
         return text.length() + "_" + Integer.toHexString(text.hashCode());
     }
+
+    /** 测试与运行时共用：从字符流加载译文（清空旧表）。 */
+    void loadFrom(java.io.Reader reader) throws java.io.IOException {
+        props.clear();
+        props.load(reader);
+    }
+
+    private String get(String key) {
+        String v = props.getProperty(key);
+        return (v == null || v.isEmpty()) ? null : v;
+    }
+
+    /** 结构化名称查找：key = Adventure/<category>/<id>，缺失回退英文。 */
+    public String tr(String category, String id, String englishFallback) {
+        String v = get("Adventure/" + category + "/" + id);
+        return v != null ? v : englishFallback;
+    }
+
+    /** 叙事文本查找：loctext 命中 -> 内容键命中 -> 英文。 */
+    public String trText(String loctextKey, String englishText) {
+        if (loctextKey != null && !loctextKey.isEmpty()) {
+            String v = get(loctextKey);
+            if (v != null) return v;
+        }
+        String v = get("Adventure/dialog/" + contentKey(englishText));
+        return v != null ? v : englishText;
+    }
 }
