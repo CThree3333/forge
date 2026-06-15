@@ -38,14 +38,22 @@ public class AdventureI18N {
         return v != null ? v : englishFallback;
     }
 
-    /** 叙事文本查找：loctext 命中 -> 内容键命中 -> 英文。 */
+    /** 叙事文本查找：冒险 bundle(loctext) -> 内容键 -> 核心 Localizer(UI 键) -> 英文。 */
     public String trText(String loctextKey, String englishText) {
         if (loctextKey != null && !loctextKey.isEmpty()) {
             String v = get(loctextKey);
             if (v != null) return v;
         }
-        String v = get("Adventure/dialog/" + contentKey(englishText));
-        return v != null ? v : englishText;
+        String byContent = get("Adventure/dialog/" + contentKey(englishText));
+        if (byContent != null) return byContent;
+        // loctext/locname 可能引用核心 UI 键(如 "lblOK"/"lblInvalidDeck")——这些键在全局
+        // Localizer bundle 而非冒险 bundle 中。回退英文前先查核心 Localizer，避免空白按钮。
+        if (loctextKey != null && !loctextKey.isEmpty()) {
+            try {
+                return forge.Forge.getLocalizer().getMessageorUseDefault(loctextKey, englishText);
+            } catch (Throwable ignored) { }
+        }
+        return englishText;
     }
 
     // ---- 运行时单例 ----
