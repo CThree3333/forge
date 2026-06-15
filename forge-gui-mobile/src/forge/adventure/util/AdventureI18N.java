@@ -47,4 +47,43 @@ public class AdventureI18N {
         String v = get("Adventure/dialog/" + contentKey(englishText));
         return v != null ? v : englishText;
     }
+
+    // ---- 运行时单例 ----
+
+    private static AdventureI18N INSTANCE;
+
+    public static synchronized AdventureI18N instance() {
+        if (INSTANCE == null) {
+            INSTANCE = new AdventureI18N();
+            INSTANCE.reload();
+            forge.Forge.getLocalizer().registerObserver(INSTANCE::reload);
+        }
+        return INSTANCE;
+    }
+
+    /** 按当前语言从冒险资源加载 UTF-8 properties；缺文件则空表（全部回退英文）。 */
+    public void reload() {
+        try {
+            com.badlogic.gdx.files.FileHandle h = Config.instance()
+                .getFile("common/localization/" + currentLocaleId() + ".properties");
+            props.clear();
+            if (h != null && h.exists()) {
+                try (java.io.Reader r = new java.io.InputStreamReader(h.read(), java.nio.charset.StandardCharsets.UTF_8)) {
+                    props.load(r);
+                }
+            }
+        } catch (Throwable t) {
+            System.err.println("AdventureI18N reload failed: " + t.getMessage());
+        }
+    }
+
+    private String currentLocaleId() {
+        try {
+            String lang = forge.model.FModel.getPreferences()
+                .getPref(forge.localinstance.properties.ForgePreferences.FPref.UI_LANGUAGE);
+            return (lang == null || lang.isEmpty()) ? "en-US" : lang;
+        } catch (Throwable t) {
+            return "en-US";
+        }
+    }
 }
