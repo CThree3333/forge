@@ -115,6 +115,13 @@ public class EnemyData implements Serializable {
             return name;
         return "(Unnamed Enemy)";
     }
+
+    /** UI display name (Chinese if available); getName()/name stay as the English logic ID. */
+    public String getDisplayName() {
+        String english = getName();
+        return forge.adventure.util.AdventureI18N.instance().tr("enemy", forge.adventure.util.AdventureI18N.slug(english), english);
+    }
+
     public String getBossInsult(){
         return bossInsult;
     }
