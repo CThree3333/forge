@@ -34,7 +34,7 @@ public class FSkinFont {
     private static int MAX_FONT_SIZE = 72;
 
     private static final int MAX_FONT_SIZE_LESS_GLYPHS = 72;
-    private static final int MAX_FONT_SIZE_MANY_GLYPHS = 36;
+    private static final int MAX_FONT_SIZE_MANY_GLYPHS = 48;
 
     private static final String TTF_FILE = "font1.ttf";
     private static HashMap<String, String> langUniqueCharacterSet = new HashMap<>();

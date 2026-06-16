@@ -262,6 +262,29 @@ public class CardTranslation {
         return languageSelected;
     }
 
+    /** True if a translation for this English card name is already known. */
+    public static boolean hasTranslatedName(String englishName) {
+        return needsTranslation() && translatednames != null && translatednames.containsKey(englishName);
+    }
+
+    /** Inject a translation at runtime (e.g. fetched from mtgch.com) so the composed card
+     *  face renders Chinese for cards the bundled cardnames file doesn't cover. Keyed by the
+     *  card's English name, matching getTranslated*(name). No-op when not translating. */
+    public static void putRuntimeTranslation(String englishName, String cnName, String cnType, String cnOracle) {
+        if (!needsTranslation() || translatednames == null || englishName == null || englishName.isEmpty()) {
+            return;
+        }
+        if (cnName != null && !cnName.isEmpty()) {
+            translatednames.put(englishName, cnName);
+        }
+        if (cnType != null && !cnType.isEmpty()) {
+            translatedtypes.put(englishName, cnType);
+        }
+        if (cnOracle != null && !cnOracle.isEmpty()) {
+            translatedoracles.put(englishName, cnOracle);
+        }
+    }
+
     private static boolean needsTranslation() {
         return !languageSelected.equals("en-US");
     }

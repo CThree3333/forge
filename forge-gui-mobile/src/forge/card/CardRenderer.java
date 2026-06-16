@@ -662,7 +662,14 @@ public class CardRenderer {
     public static void drawCard(Graphics g, CardView card, float x, float y, float w, float h, CardStackPosition pos, boolean rotate, boolean showAltState, boolean isChoiceList, boolean magnify) {
         boolean canshow = MatchController.instance.mayView(card);
         boolean showsleeves = card.isFaceDown() && card.isInZone(EnumSet.of(ZoneType.Exile)); //fix facedown card image ie gonti lord of luxury
-        Texture image = new RendererCachedCardImage(card, false).getImage(showAltState ? card.getAlternateState().getImageKey() : card.getCurrentState().getImageKey());
+        String imgKey = showAltState ? card.getAlternateState().getImageKey() : card.getCurrentState().getImageKey();
+        Texture image = new RendererCachedCardImage(card, false).getImage(imgKey);
+        // China build: a downloaded original-language scan is only an ART source. When mtgch
+        // has no real Chinese image for this card, force the composed face (real art + injected
+        // Chinese text) instead of blitting the English scan.
+        boolean forceCompose = canshow && !showsleeves
+                && "zh-CN".equals(FModel.getPreferences().getPref(FPref.UI_LANGUAGE))
+                && !ImageCache.getInstance().hasChineseImage(imgKey);
         TextureRegion crack_overlay = FSkin.getCracks().get(card.getCrackOverlayInt());
         FImage sleeves = MatchController.getPlayerSleeve(card.getOwner());
         float radius = (h - w) / 8;
@@ -675,7 +682,7 @@ public class CardRenderer {
         }
         if (image != null) {
             float cardR = ImageCache.getInstance().getRadius(image);
-            if (image == ImageCache.getInstance().getDefaultImage() || Forge.enableUIMask.equals("Art")) {
+            if (image == ImageCache.getInstance().getDefaultImage() || Forge.enableUIMask.equals("Art") || forceCompose) {
                 CardImageRenderer.drawCardImage(g, card, showAltState, x, y, w, h, pos, true, false, isChoiceList, !CardRendererUtils.showCardIdOverlay(card));
             } else if (showsleeves) {
                 if (!card.isForeTold())

@@ -67,7 +67,11 @@ public class LibGDXImageFetcher extends ImageFetcher {
                 }
             }
 
-            String newdespath = urlToDownload.contains(".fullborder.") || urlToDownload.startsWith(ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD) ?
+            // mtgch.com images are full-card scans like Scryfall's, so store them under the
+            // same ".fullborder." cache name the renderer looks up (otherwise they're saved
+            // as ".full." and never found, leaving cards on the composed fallback face).
+            boolean isMtgch = urlToDownload.contains("images.mtgch.com");
+            String newdespath = urlToDownload.contains(".fullborder.") || isMtgch || urlToDownload.startsWith(ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD) ?
                     TextUtil.fastReplace(destPath, ".full.", ".fullborder.") : destPath;
             if (!newdespath.contains(".full") && urlToDownload.startsWith(ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD) &&
                     !destPath.startsWith(ForgeConstants.CACHE_TOKEN_PICS_DIR) && !destPath.startsWith(ForgeConstants.CACHE_PLANECHASE_PICS_DIR))
@@ -114,6 +118,15 @@ public class LibGDXImageFetcher extends ImageFetcher {
             destFile.moveTo(new FileHandle(newdespath));
             c.disconnect();
 
+            // Record cards that got a real Chinese (mtgch zhs) image, so CardRenderer keeps
+            // blitting them while cards lacking one fall back to the composed Chinese face.
+            if (urlToDownload.contains("images.mtgch.com/zhs/")) {
+                String key = ImageFetcher.pendingKeyByDest.get(destPath);
+                if (key != null) {
+                    forge.assets.ImageCache.getInstance().recordChineseImage(key);
+                }
+            }
+
             System.out.println("Saved image to " + newdespath);
             GuiBase.getInterface().invokeInEdtLater(notifyObservers);
             return true;
@@ -142,6 +155,15 @@ public class LibGDXImageFetcher extends ImageFetcher {
             for (String urlToDownload : downloadUrls) {
                 boolean isPlanechaseBG = urlToDownload.startsWith("PLANECHASEBG:");
                 try {
+                    // Resolve mtgch.com localized-image markers here (off the EDT). A null
+                    // result means mtgch has no image, so fall through to the next URL.
+                    if (urlToDownload.startsWith(ImageFetcher.MTGCH_MARKER_PREFIX)) {
+                        String resolved = ImageFetcher.resolveMtgchImageUrl(urlToDownload);
+                        if (resolved == null) {
+                            continue;
+                        }
+                        urlToDownload = resolved;
+                    }
                     success = doFetch(urlToDownload.replace("PLANECHASEBG:", ""));
                     if (success) {
                         break;
