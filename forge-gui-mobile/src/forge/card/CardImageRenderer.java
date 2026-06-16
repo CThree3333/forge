@@ -87,9 +87,9 @@ public class CardImageRenderer {
         MANA_SYMBOL_SIZE = 20 * ratio;
         PT_BOX_WIDTH = 56 * ratio;
         HEADER_PADDING = 5 * ratio;
-        NAME_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE);
-        TYPE_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE * 0.9f);
-        TEXT_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE * 0.95f);
+        NAME_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE * 1.05f);
+        TYPE_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE);
+        TEXT_FONT = FSkinFont.forHeight(MANA_SYMBOL_SIZE * 1.15f);
         PT_FONT = NAME_FONT;
         BORDER_THICKNESS = Math.max(1.5f * ratio, 1f); //don't let border go below 1
 
@@ -387,7 +387,9 @@ public class CardImageRenderer {
             g.drawRect(BORDER_THICKNESS, Color.BLACK, x, y, w, h);
             return;
         }
-        if (Forge.enableUIMask.equals("Art")) {
+        // China build (zh-CN): the composed face should show the real (original) card art
+        // cropped from the downloaded scan, not the forgeArt placeholder — same as "Art" mode.
+        if (Forge.enableUIMask.equals("Art") || "zh-CN".equals(FModel.getPreferences().getPref(ForgePreferences.FPref.UI_LANGUAGE))) {
             FImageComplex cardArt = CardRenderer.getCardArt(cv);
             FImageComplex altArt = cardArt;
             boolean isHidden = (cv.getCurrentState().getImageKey().equals(ImageKeys.getTokenKey(ImageKeys.HIDDEN_CARD))
@@ -692,7 +694,7 @@ public class CardImageRenderer {
             y += padding;
             w -= 2 * padding;
             h -= 2 * padding;
-            cardTextRenderer.drawText(g, text, TEXT_FONT, Color.BLACK, x, y, w, h, y, h, true, Align.left, true);
+            cardTextRenderer.drawText(g, text, TEXT_FONT, Color.BLACK, x, y, w, h, y, h, true, Align.left, false);
         }
     }
 

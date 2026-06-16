@@ -134,8 +134,41 @@ public class Main {
 
         @Override
         public void convertToJPEG(InputStream input, OutputStream output) throws IOException {
-            BufferedImage image = ImageIO.read(input);
-            ImageIO.write(image, "jpg", output);
+            BufferedImage image;
+            try {
+                image = ImageIO.read(input);
+            } catch (Throwable t) {
+                throw new IOException("ImageIO.read failed: " + t, t);
+            }
+            if (image == null) {
+                throw new IOException("ImageIO.read returned null (no reader for this input format?)");
+            }
+            // The JPEG writer cannot encode an alpha channel (e.g. WebP card images from
+            // mtgch.com decode to RGBA), so flatten to opaque RGB. This is done with raw
+            // raster ops rather than createGraphics()/Graphics2D on purpose: under libGDX
+            // on macOS, GLFW owns the main thread, so any AWT GraphicsEnvironment init
+            // (which createGraphics() triggers) deadlocks. getRGB/setRGB are headless-safe.
+            if (image.getColorModel().hasAlpha()) {
+                int w = image.getWidth(), h = image.getHeight();
+                int[] px = image.getRGB(0, 0, w, h, null, 0, w);
+                for (int i = 0; i < px.length; i++) {
+                    int a = (px[i] >>> 24) & 0xff;
+                    if (a == 0xff) {
+                        continue;
+                    }
+                    // composite over black
+                    int r = ((px[i] >> 16) & 0xff) * a / 255;
+                    int g = ((px[i] >> 8) & 0xff) * a / 255;
+                    int b = (px[i] & 0xff) * a / 255;
+                    px[i] = (r << 16) | (g << 8) | b;
+                }
+                BufferedImage rgb = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                rgb.setRGB(0, 0, w, h, px, 0, w);
+                image = rgb;
+            }
+            if (!ImageIO.write(image, "jpg", output)) {
+                throw new IOException("no JPEG writer for image type " + image.getType());
+            }
         }
 
         @Override

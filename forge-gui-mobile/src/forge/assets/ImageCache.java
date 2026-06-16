@@ -102,6 +102,44 @@ public class ImageCache {
         return cardsLoaded;
     }
 
+    // --- China build: track which cards actually have a real Chinese (mtgch) image, so
+    // cards without one can fall back to the composed face (real art + Chinese text)
+    // instead of blitting an English scan. Keyed by image key; persisted across sessions. ---
+    private Set<String> chineseImageKeys;
+    private File chineseIndexFile() {
+        return new File(ForgeConstants.CACHE_CARD_PICS_DIR, "zh_image_keys.txt");
+    }
+    private synchronized Set<String> getChineseImageKeys() {
+        if (chineseImageKeys == null) {
+            chineseImageKeys = java.util.Collections.synchronizedSet(new HashSet<>());
+            try {
+                File f = chineseIndexFile();
+                if (f.exists()) {
+                    for (String line : java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+                        if (!line.isEmpty()) {
+                            chineseImageKeys.add(line);
+                        }
+                    }
+                }
+            } catch (Exception e) { /* ignore - treat as no Chinese images known */ }
+        }
+        return chineseImageKeys;
+    }
+    public void recordChineseImage(String imageKey) {
+        if (imageKey == null || imageKey.isEmpty()) {
+            return;
+        }
+        if (getChineseImageKeys().add(imageKey)) {
+            try (java.io.Writer w = new java.io.FileWriter(chineseIndexFile(), java.nio.charset.StandardCharsets.UTF_8, true)) {
+                w.write(imageKey);
+                w.write("\n");
+            } catch (Exception e) { /* ignore */ }
+        }
+    }
+    public boolean hasChineseImage(String imageKey) {
+        return imageKey != null && getChineseImageKeys().contains(imageKey);
+    }
+
     private EvictingQueue<String> getQ() {
         if (q == null) {
             q = EvictingQueue.create(400);

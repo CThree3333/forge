@@ -893,6 +893,11 @@ public class CardView extends GameEntityView {
             sb.append(getLeftSplitState().getAbilityText());
             sb.append("\r\n\r\n").append("(").append(getRightSplitState().getName()).append(") ");
             sb.append(getRightSplitState().getAbilityText());
+        } else if (!toracle.isEmpty()) {
+            // Prefer the localized oracle text (e.g. injected from mtgch.com) over the
+            // engine's English ability text so battlefield cards (id >= 0) render Chinese
+            // rules too, not just deck-preview cards.
+            sb.append(toracle.replace("CARDNAME", getName()).replace("NICKNAME", getName()));
         } else {
             sb.append(state.getAbilityText());
         }

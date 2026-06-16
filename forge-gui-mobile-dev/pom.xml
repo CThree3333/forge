@@ -244,5 +244,13 @@
             <artifactId>oshi-core</artifactId>
             <version>6.9.0</version>
         </dependency>
+        <!-- Pure-Java WebP ImageIO reader (no native libs; works on Apple Silicon).
+             Lets DesktopAdapter.convertToJPEG() transcode mtgch.com .webp card
+             images to JPEG on download. Auto-registers via ServiceLoader. -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.13.1</version>
+        </dependency>
     </dependencies>
 </project>

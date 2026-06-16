@@ -34,7 +34,7 @@ public class FSkinFont {
     private static int MAX_FONT_SIZE = 72;
 
     private static final int MAX_FONT_SIZE_LESS_GLYPHS = 72;
-    private static final int MAX_FONT_SIZE_MANY_GLYPHS = 36;
+    private static final int MAX_FONT_SIZE_MANY_GLYPHS = 48;
 
     private static final String TTF_FILE = "font1.ttf";
     private static HashMap<String, String> langUniqueCharacterSet = new HashMap<>();
@@ -431,7 +431,20 @@ public class FSkinFont {
         //not found generate
         if (useCjkFont && !Forge.forcedEnglishonCJKMissing) {
             String ttfName = Forge.CJK_Font;
-            FileHandle ttfFile = Gdx.files.absolute(ForgeConstants.FONTS_DIR + ttfName + ".ttf");
+            if (ttfName == null || ttfName.isEmpty()) {
+                // No CJK font chosen: default to the language's font (e.g. zh-CN -> SourceHanSansCN)
+                // so a fresh install uses the bundled font without needing a manual download.
+                ttfName = Lang.initInstance(Forge.locale).getFontFile();
+            }
+            FileHandle ttfFile = ttfName == null ? null : Gdx.files.absolute(ForgeConstants.FONTS_DIR + ttfName + ".ttf");
+            if (ttfName != null && (ttfFile == null || !ttfFile.exists())) {
+                // Fall back to the font bundled in res/fonts (e.g. our Source Han Sans Bold),
+                // so the localized card font works out-of-the-box on a clean install.
+                FileHandle bundled = Gdx.files.absolute(ForgeConstants.COMMON_FONTS_DIR).child(ttfName + ".ttf");
+                if (bundled.exists()) {
+                    ttfFile = bundled;
+                }
+            }
             if (ttfFile != null && ttfFile.exists()) {
                 generateFont(ttfFile, fontName, fontSize);
             }

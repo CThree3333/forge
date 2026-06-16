@@ -45,6 +45,29 @@ public abstract class ImageFetcher {
         if (edition == null) // Edition does not exist - some error occurred with card data
             return null;
 
+        // For Simplified Chinese, use mtgch.com (SBWSZ) localized card images ONLY.
+        // mtgch renders a Chinese image for virtually any card it has translated. If it
+        // has none, we intentionally add no Scryfall fallback and return here, so the card
+        // falls back to Forge's generated (Chinese-text) face rather than an English scan.
+        // Only a lightweight marker is emitted here (no network on the EDT); the actual
+        // lookup happens on the download thread via resolveMtgchImageUrl().
+        if ("zhs".equals(getUiImageLangCode())) {
+            String setCode = edition.getScryfallCode();
+            String marker = buildMtgchMarker(setCode, c.getCollectorNumber(), face, useArtCrop);
+            if (marker != null && !downloadUrls.contains(marker)) {
+                downloadUrls.add(marker);
+            }
+            // Original-language image as the ART source: when mtgch has no Chinese image, this
+            // downloads so the composed face (real art + injected Chinese text) has real art to
+            // crop instead of the placeholder. The composed face is forced in CardRenderer for
+            // cards lacking a recorded Chinese image, so this scan is never blitted as-is.
+            String artUrl = ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD + ImageUtil.getScryfallDownloadUrl(c, face, setCode, edition.getCardsLangCode(), useArtCrop);
+            if (!downloadUrls.contains(artUrl)) {
+                downloadUrls.add(artUrl);
+            }
+            return null;
+        }
+
         if (hasSetLookup) {
             // Always try the requested print first. The old fallback skipped it
             // entirely and went straight to alternate prints, which can fetch
@@ -107,6 +130,165 @@ public abstract class ImageFetcher {
 
     protected boolean shouldTryScryfallSetLookupCandidate(PaperCard requestedCard, PaperCard candidate) {
         return true;
+    }
+
+    // --- mtgch.com (SBWSZ) localized Chinese card images ---------------------
+    /** Prefix for the lightweight placeholder added on the EDT. Resolved to a real
+     *  image URL on the download thread by {@link #resolveMtgchImageUrl(String)}.
+     *  Form: "MTGCH:&lt;set&gt;/&lt;collector&gt;/&lt;face&gt;/&lt;size&gt;". */
+    public static final String MTGCH_MARKER_PREFIX = "MTGCH:";
+    /** Maps a pending download's destination path to the requesting image key, so the
+     *  download thread can record (by image key) when a Chinese mtgch image succeeds. */
+    public static final Map<String, String> pendingKeyByDest = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Caches set/collector -> Scryfall id (empty string = looked up, none found). */
+    private static final Map<String, String> mtgchIdCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private static String mtgchStr(String body, String key) {
+        java.util.regex.Matcher m = Pattern.compile("\"" + key + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"").matcher(body);
+        return m.find() ? jsonUnescape(m.group(1)) : null;
+    }
+    private static String jsonUnescape(String s) {
+        if (s == null) return null;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length()) {
+                char n = s.charAt(++i);
+                switch (n) {
+                    case 'n': b.append('\n'); break;
+                    case 't': b.append('\t'); break;
+                    case 'r': b.append('\r'); break;
+                    case 'b': b.append('\b'); break;
+                    case 'f': b.append('\f'); break;
+                    case '"': b.append('"'); break;
+                    case '\\': b.append('\\'); break;
+                    case '/': b.append('/'); break;
+                    case 'u':
+                        if (i + 4 < s.length()) {
+                            try {
+                                b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                                i += 4;
+                            } catch (NumberFormatException e) {
+                                b.append("\\u");
+                            }
+                        } else {
+                            b.append("\\u");
+                        }
+                        break;
+                    default: b.append(n);
+                }
+            } else {
+                b.append(c);
+            }
+        }
+        return b.toString();
+    }
+    private static String stripHtml(String s) {
+        if (s == null) return null;
+        s = s.replaceAll("(?i)</p>\\s*<p>", "\n").replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("<[^>]+>", "");
+        return s.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&nbsp;", " ").trim();
+    }
+    private static boolean hasCjk(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) >= 0x3400 && s.charAt(i) <= 0x9FFF) return true;
+        }
+        return false;
+    }
+    /** mtgch's printing-specific "zhs" fields are sometimes filled with English when a card
+     *  had no official Chinese printing; the canonical "atomic" field then holds the real
+     *  Chinese. Prefer whichever value actually contains Chinese characters. */
+    private static String pickChinese(String zhs, String atomic) {
+        if (hasCjk(zhs)) return zhs;
+        if (hasCjk(atomic)) return atomic;
+        return (zhs != null && !zhs.isEmpty()) ? zhs : atomic;
+    }
+
+    static String buildMtgchMarker(String setCode, String collectorNumber, String face, boolean useArtCrop) {
+        if (setCode == null || setCode.isEmpty() || collectorNumber == null || collectorNumber.isEmpty()) {
+            return null;
+        }
+        String facePart = "back".equalsIgnoreCase(face) ? "back" : "front";
+        String size = useArtCrop ? "art_crop" : "large";
+        return MTGCH_MARKER_PREFIX + setCode.toLowerCase() + "/" + collectorNumber + "/" + facePart + "/" + size;
+    }
+
+    /** Resolve an {@link #MTGCH_MARKER_PREFIX} marker to a concrete mtgch zhs webp image
+     *  URL, or null when mtgch has no entry / the lookup failed. Performs a network call,
+     *  so it must only be invoked off the EDT (i.e. from the download task). */
+    public static String resolveMtgchImageUrl(String marker) {
+        try {
+            String spec = marker.startsWith(MTGCH_MARKER_PREFIX) ? marker.substring(MTGCH_MARKER_PREFIX.length()) : marker;
+            String[] parts = spec.split("/");
+            if (parts.length < 4) {
+                return null;
+            }
+            String setCode = parts[0];
+            String collector = parts[1];
+            String face = parts[2];
+            String size = parts[3];
+            String cacheKey = setCode + "/" + collector;
+            String id = mtgchIdCache.get(cacheKey);
+            if (id == null) {
+                id = fetchMtgch(setCode, collector); // also injects Chinese text into CardTranslation
+                mtgchIdCache.put(cacheKey, id == null ? "" : id);
+            }
+            if (id == null || id.isEmpty()) {
+                return null;
+            }
+            String shard = id.charAt(0) + "/" + id.charAt(1);
+            return "https://images.mtgch.com/zhs/" + size + "/" + face + "/" + shard + "/" + id + ".webp";
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Fetch a card's mtgch record (view=1): returns the Scryfall id (for building the zhs
+     *  image URL) and, as a side effect, injects the card's Chinese name/type/oracle text into
+     *  CardTranslation so the composed face renders Chinese even without a Chinese image.
+     *  Prefers the printing-specific "zhs" fields, falling back to the canonical "atomic" ones. */
+    private static String fetchMtgch(String setCode, String collector) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            java.net.URL url = new java.net.URL("https://mtgch.com/api/v1/card/" + setCode + "/" + collector + "/?view=1");
+            conn = (java.net.HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", BuildInfo.getUserAgent());
+            if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(conn.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+                char[] buf = new char[8192];
+                int n;
+                while ((n = r.read(buf)) != -1) {
+                    sb.append(buf, 0, n);
+                    if (sb.length() > 262144) { // cap body size
+                        break;
+                    }
+                }
+            }
+            String body = sb.toString();
+            // English name (top-level "name" key) is how CardTranslation is keyed.
+            String enName = mtgchStr(body, "name");
+            String cnName = pickChinese(mtgchStr(body, "name_zhs"), mtgchStr(body, "name_atomic"));
+            String cnType = pickChinese(mtgchStr(body, "type_line_zhs"), mtgchStr(body, "type_line_atomic"));
+            String cnOracle = stripHtml(pickChinese(mtgchStr(body, "oracle_text_zhs_html"), mtgchStr(body, "oracle_text_atomic_html")));
+            if (enName != null && !CardTranslation.hasTranslatedName(enName)) {
+                CardTranslation.putRuntimeTranslation(enName, cnName, cnType, cnOracle);
+            }
+            java.util.regex.Matcher m = Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F-]{32,})\"").matcher(body);
+            return m.find() ? m.group(1) : null;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
     }
 
     public static String getPlanechaseFilename(final String cardName) {
@@ -393,6 +575,9 @@ public abstract class ImageFetcher {
             return;
         }
 
+        if (prefix.equals(ImageKeys.CARD_PREFIX)) {
+            pendingKeyByDest.put(destFile.getAbsolutePath(), imageKey);
+        }
         setupObserver(destFile.getAbsolutePath(), callback, downloadUrls);
     }
 
