@@ -520,11 +520,11 @@ public class DuelScene extends ForgeScene {
             final FBufferedImage fb = getFBEnemyAvatar();
             String Intro = enemy.getBossIntro();
             if (Intro != null){
-                bossDialogue = createFOption((Intro), enemy.getName(), fb, fb::dispose);
+                bossDialogue = createFOption((Intro), enemy.getDisplayName(), fb, fb::dispose);
                 }
                 else {
                 bossDialogue = createFOption(isDeckMissing ? isDeckMissingMsg : Forge.getLocalizer().getMessage("AdvBossIntro" + Aggregates.randomInt(1, 35)),
-                enemy.getName(), fb, fb::dispose);
+                enemy.getDisplayName(), fb, fb::dispose);
                 }
             matchOverlay = new LoadingOverlay(() -> FThreads.delayInEDT(300, () -> FThreads.invokeInEdtNowOrLater(() ->
             bossDialogue.show())), false, true);

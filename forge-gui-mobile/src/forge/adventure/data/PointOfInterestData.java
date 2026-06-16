@@ -71,9 +71,7 @@ public class PointOfInterestData implements Serializable {
     }
 
     public String getDisplayName() {
-        if (displayName == null || displayName.isEmpty()) {
-            return name!=null?name:"";
-        }
-        return displayName;
+        String english = (displayName != null && !displayName.isEmpty()) ? displayName : (name != null ? name : "");
+        return forge.adventure.util.AdventureI18N.instance().tr("poi", forge.adventure.util.AdventureI18N.slug(name != null ? name : ""), english);
     }
 }

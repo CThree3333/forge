@@ -442,6 +442,14 @@ public class EnemySprite extends CharacterSprite implements Steerable<Vector2> {
             return data.getName();
         return nameOverride;
     }
+
+    /** UI display name: localised via AdventureI18N; falls back to getName() for map-specific nameOverrides. */
+    public String getDisplayName() {
+        if (nameOverride == null || nameOverride.isEmpty())
+            return data.getDisplayName();
+        return nameOverride;
+    }
+
     public String getBossInsult(){
         return data.bossInsult;
     }

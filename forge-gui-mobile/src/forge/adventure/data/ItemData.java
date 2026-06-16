@@ -57,8 +57,10 @@ public class ItemData implements Serializable, Cloneable {
 
     public String getDescription() {
         String result = "";
-        if(this.description != null && !this.description.isEmpty())
-            result += description + "\n";
+        if(this.description != null && !this.description.isEmpty()) {
+            String key = (iconName != null && !iconName.isEmpty()) ? iconName : forge.adventure.util.AdventureI18N.slug(name);
+            result += forge.adventure.util.AdventureI18N.instance().tr("item_desc", key, description) + "\n";
+        }
         if(this.equipmentSlot != null && !this.equipmentSlot.isEmpty())
             result += "Slot: " + this.equipmentSlot + "\n";
         if(effect != null)
@@ -70,6 +72,12 @@ public class ItemData implements Serializable, Cloneable {
 
     public String getName() {
         return name;
+    }
+
+    /** UI display name (Chinese if available); name field stays as the English logic ID. */
+    public String getDisplayName() {
+        String key = (iconName != null && !iconName.isEmpty()) ? iconName : forge.adventure.util.AdventureI18N.slug(name);
+        return forge.adventure.util.AdventureI18N.instance().tr("item", key, name);
     }
 
     @Override

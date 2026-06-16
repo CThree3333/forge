@@ -77,9 +77,31 @@ public abstract class ImageFetcher {
 
         String setCode = edition.getScryfallCode();
         String langCode = edition.getCardsLangCode();
+        // Prefer the printing in the selected UI language (e.g. zh-CN -> "zhs") when one exists.
+        // Scryfall 404s for cards never printed in that language, so the edition-default URL
+        // added below acts as the automatic fallback (localized-if-available, else original).
+        String uiLangCode = getUiImageLangCode();
+        if (uiLangCode != null && !uiLangCode.equalsIgnoreCase(langCode)) {
+            String localizedUrl = ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD + ImageUtil.getScryfallDownloadUrl(card, face, setCode, uiLangCode, useArtCrop);
+            if (!downloadUrls.contains(localizedUrl)) {
+                downloadUrls.add(localizedUrl);
+            }
+        }
         String primaryUrl = ForgeConstants.URL_PIC_SCRYFALL_DOWNLOAD + ImageUtil.getScryfallDownloadUrl(card, face, setCode, langCode, useArtCrop);
         if (!downloadUrls.contains(primaryUrl)) {
             downloadUrls.add(primaryUrl);
+        }
+    }
+
+    /** Maps the selected UI language to a Scryfall language code (e.g. zh-CN -> "zhs"),
+     *  or null for English/unknown so behaviour is unchanged for English users. */
+    private static String getUiImageLangCode() {
+        try {
+            String ui = FModel.getPreferences().getPref(ForgePreferences.FPref.UI_LANGUAGE);
+            String code = langCodeMap.get(ui);
+            return (code == null || code.equals("en")) ? null : code;
+        } catch (Throwable t) {
+            return null;
         }
     }
 

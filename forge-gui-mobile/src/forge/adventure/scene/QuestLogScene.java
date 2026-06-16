@@ -12,6 +12,7 @@ import forge.Forge;
 import forge.adventure.data.AdventureQuestData;
 import forge.adventure.data.AdventureQuestStage;
 import forge.adventure.stage.MapStage;
+import forge.adventure.util.AdventureI18N;
 import forge.adventure.util.AdventureQuestController;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Current;
@@ -104,7 +105,7 @@ public class QuestLogScene extends UIScene {
         scrollContainer.clear();
 
         for (AdventureQuestData quest : Current.player().getQuests()) {
-            TypingLabel nameLabel = Controls.newTypingLabel(quest.getName());
+            TypingLabel nameLabel = Controls.newTypingLabel(AdventureI18N.instance().trText("", quest.getName()));
             nameLabel.skipToTheEnd();
             nameLabel.setWrap(true);
             nameLabel.setColor(Color.BLACK);
@@ -154,7 +155,7 @@ public class QuestLogScene extends UIScene {
             }
         });
 
-        TypingLabel dNameLabel = Controls.newTypingLabel(quest.getName());
+        TypingLabel dNameLabel = Controls.newTypingLabel(AdventureI18N.instance().trText("", quest.getName()));
         dNameLabel.skipToTheEnd();
         dNameLabel.setWrap(true);
         dNameLabel.setColor(Color.BLACK);
@@ -174,7 +175,7 @@ public class QuestLogScene extends UIScene {
         detailScrollContainer.add(dDescriptionLabel).align(Align.left).padLeft(25).width(detailRoot.getWidth() -25);
 
         for (AdventureQuestStage stage : quest.getCompletedStages()) {
-            TypingLabel completeLabel = Controls.newTypingLabel("*  " + stage.name);
+            TypingLabel completeLabel = Controls.newTypingLabel("*  " + AdventureI18N.instance().trText("", stage.name));
             completeLabel.skipToTheEnd();
             completeLabel.setColor(Color.GREEN);
             completeLabel.setWrap(true);
@@ -183,7 +184,7 @@ public class QuestLogScene extends UIScene {
         }
 
         for (AdventureQuestStage stage : quest.getActiveStages()) {
-            TypingLabel activeLabel = Controls.newTypingLabel("*  " + stage.name);
+            TypingLabel activeLabel = Controls.newTypingLabel("*  " + AdventureI18N.instance().trText("", stage.name));
             activeLabel.skipToTheEnd();
             activeLabel.setColor(Color.BLACK);
             activeLabel.setWrap(true);
